@@ -15,6 +15,7 @@ dependencies {
 android {
  androidResources { noCompress += ['onnx'] }
  defaultConfig {
+  minSdk = 24
   versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "2").toInteger()
   versionName = "0.2." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
  }

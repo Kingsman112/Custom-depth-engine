@@ -1,5 +1,6 @@
 import {createHash} from 'node:crypto'
-import {readFileSync, existsSync, mkdirSync,copyFileSync,renameSync} from 'node:fs'
+import {readFileSync, existsSync, mkdirSync,copyFileSync,renameSync,writeFileSync} from 'node:fs'
+import {quantize} from './quantize.mjs'
 import {execFileSync} from 'node:child_process'
 
 const assets={
@@ -21,15 +22,17 @@ const assets={
   ]
 }
 mkdirSync('public',{recursive:true})
+mkdirSync('.models',{recursive:true})
 const digest = file=>createHash('sha256').update(readFileSync(file)).digest('hex')
 for(const [name,[url,sha]] of Object.entries(assets)){
- const file='public/'+name+'.onnx'
+ const file=name==='fill'?'.models/migan.onnx':'public/'+name+'.onnx'
  if(!existsSync(file)||digest(file)!==sha){
   execFileSync('curl',['--fail','--location','--retry','3','--max-time','300','--output',file+'.part',url],{stdio:'inherit'})
   if(digest(file+'.part')!==sha)throw Error('Invalid checksum for '+name)
   renameSync(file+'.part',file)
  }
  console.log(name,'SHA-256 verified')
+ if(name==='fill')writeFileSync('public/fill.onnx',quantize(readFileSync(file)))
 }
 for(const ext of ['mjs','wasm']){
  const file='ort-wasm-simd-threaded.'+ext

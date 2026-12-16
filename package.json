@@ -19,6 +19,7 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^7.0.0",
+    "onnx-proto": "^8.0.1",
     "playwright": "^1.56.1",
     "prettier": "^3.10.3",
     "vite": "^6.0.0"

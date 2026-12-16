@@ -11,6 +11,7 @@ See apache-2.0.txt for the Apache License.
 ONNX Runtime Web and Android by Microsoft. See onnx-license.txt.
 
 MI-GAN 512 Places2 ONNX pipeline v2
+Modified for Focalis with per-channel INT8 weight quantization in scripts/quantize.mjs.
 MIT License
 
 Copyright (c) 2024 Picsart AI Research (PAIR)
