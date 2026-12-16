@@ -11,10 +11,10 @@ export const labels = {
   fill: 'Background',
 }
 export class History {
-  constructor(state) {
+  constructor(state, saved) {
     this.value = state
-    this.past = []
-    this.future = []
+    this.past = saved?.past?.slice(-60) || []
+    this.future = saved?.future?.slice(-60) || []
   }
   commit(next) {
     if (this.value === next) return
@@ -107,9 +107,9 @@ function polygon(points, w, h, feather) {
 }
 // Rasterise only this viewport or export tile. Records are immutable in normalized original coordinates.
 // RGB channels hold target depth, depth opacity and protection. A is the glass matte.
-export function edits(layers, region, image) {
+export function edits(layers, region, image, base) {
   const { width: w, height: h } = image
-  const out = new Uint8Array(w * h * 4),
+  const out = base ? base.slice() : new Uint8Array(w * h * 4),
     px = image.data
   const { width: W, height: H, left, top, w: rw, h: rh } = region
   const point = ([u, v]) => [((u * W - left) * w) / rw, ((v * H - top) * h) / rh]

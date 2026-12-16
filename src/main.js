@@ -164,13 +164,15 @@ function draw(options, fast = false) {
     try {
       const { image, region } = workspace.data,
         s = renderOpt || state()
-      const layers = draft ? [...s.layers, draft] : s.layers
+      const layers = s.layers
       if (!cache || cache.image !== image || cache.layers !== layers) {
         cache = { image, layers, buffer: edits(layers, region, image) }
       }
+      // Reuse the committed composite while painting. Never replay AI mattes on pointer moves.
+      const buffer = draft ? edits([draft], region, image, cache.buffer) : cache.buffer
       if (!renderer || renderer.gl.isContextLost()) renderer = new Optics()
       workspace.paint(
-        renderer.draw(image, packed, cache.buffer, region, fast ? { ...s, quality: 12 } : s, mode),
+        renderer.draw(image, packed, buffer, region, fast ? { ...s, quality: 12 } : s, mode),
       )
     } catch (e) {
       status(message(e))
@@ -450,6 +452,7 @@ function load(file, projectData) {
     packed = packPrediction(analysis)
     history = new History(
       projectData?.state || { ...defaults, focus: smartFocus(analysis.depth), layers: [] },
+      projectData?.history,
     )
     project = projectData?.name || ''
     setTool('focus')
@@ -527,7 +530,7 @@ $('project-form').onsubmit = async (e) => {
   try {
     if ((await projects.list()).includes(name) && !confirm('Replace saved project “' + name + '”?'))
       return
-    await projects.save(name, source.file, analysis, state())
+    await projects.save(name, source.file, analysis, history)
     project = name
     $('project-status').textContent = 'Saved on this device'
     await list()

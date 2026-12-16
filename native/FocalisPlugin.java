@@ -38,10 +38,12 @@ public class FocalisPlugin extends Plugin {
             int n=name.equals("portrait")?512:448;
             byte[] bytes=Base64.decode(call.getString("data",""),Base64.DEFAULT);
             if(bytes.length!=n*n*12)throw new IOException("Incorrect tensor size");
+            // Map from the APK file descriptor itself. A stream from the asset can
+            // already apply its own start offset on recent Android releases.
             try(AssetFileDescriptor file=getContext().getAssets().openFd("public/"+name+".onnx");
-                FileInputStream input=file.createInputStream()){
+                FileInputStream input=new FileInputStream(file.getFileDescriptor())){
                 ByteBuffer model=input.getChannel().map(FileChannel.MapMode.READ_ONLY,file.getStartOffset(),file.getLength());
-                if(Build.VERSION.SDK_INT>=29){
+                if(Build.VERSION.SDK_INT>=29 && !Build.HARDWARE.startsWith("ranchu") && !Build.HARDWARE.startsWith("goldfish")){
                     try{return predict(model,n,bytes,true);}
                     catch(OrtException|UnsupportedOperationException ex){model.rewind();}
                 }

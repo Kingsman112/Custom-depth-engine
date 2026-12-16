@@ -177,7 +177,16 @@ void main(){
   total+=weight;
  }
  vec3 blurred=pow((sum+linearColor(base)*.3)/(total+.3),vec3(1./2.2));
- color=vec4(mix(blurred,base,max(here.b,glass)),1.);
+ vec3 result=mix(blurred,base,max(here.b,glass));
+ if(plateStrength>0. && here.b>.01 && here.b<.99 && glass==0.){
+  // A partially covered source pixel already contains background colour. Subtract
+  // its estimated contribution before laying the edge over the defocused plate.
+  vec3 oldBack=linearColor(texture(plate,guv).rgb);
+  vec3 premul=clamp(linearColor(base)-(1.-here.b)*oldBack,vec3(0.),vec3(here.b));
+  vec3 clean=pow(premul+(1.-here.b)*linearColor(blurred),vec3(1./2.2));
+  result=mix(result,clean,plateStrength*4.*here.b*(1.-here.b));
+ }
+ color=vec4(result,1.);
 }`
 export function packPrediction({ depth, confidence }) {
   const packed = new Uint8Array(depth.length * 4)
@@ -287,10 +296,10 @@ export class Optics {
       gl.uniform2f(loc('size'), w, h)
       gl.uniform2f(loc('origin'), region.left / region.width, region.top / region.height)
       gl.uniform2f(loc('span'), region.w / region.width, region.h / region.height)
+      gl.uniform1f(loc('side'), side)
       if (i) {
         const { focus, lens, aperture, blades, subjectDistance } = opt
         for (const [name, value] of Object.entries({
-          side,
           focus,
           lens,
           aperture,

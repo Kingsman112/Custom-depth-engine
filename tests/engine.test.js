@@ -72,6 +72,26 @@ test('edge protection, object selection and lasso snapping respect a hard colour
   assert.equal(selection.map.filter((v) => v).length, 200)
   assert.ok(snap([[0.35, 0.4]], im, 4)[0][0] > 0.4)
 })
+test('live depth edits on a cached matte match the final layer stack and leave the base intact', () => {
+  const photo = image(42, 29),
+    area = frame(42, 29)
+  const matte = { kind: 'portrait', map: new Float32Array([1, 0, 0.5, 0.8]), width: 2, height: 2 }
+  const stroke = {
+    kind: 'blur',
+    points: [
+      [0.5, 0.45],
+      [0.4, 0.2],
+    ],
+    radius: 6,
+    feather: 0.4,
+    value: 0,
+  }
+  const base = edits([matte], area, photo)
+  const preview = edits([stroke], area, photo, base)
+  assert.deepEqual(preview, edits([matte, stroke], area, photo))
+  assert.deepEqual(base, edits([matte], area, photo))
+  assert.notDeepEqual(base, preview)
+})
 test('tiles cover 50 and 108 MP exactly once, including partial edges', () => {
   for (const [w, h] of [
     [8192, 6144],

@@ -58,7 +58,7 @@ jobs:
           target: google_apis
           disable-animations: true
           working-directory: android
-          script: bash gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=studio.customdepth.engine.FocalisDeviceTest
+          script: bash gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=studio.customdepth.engine.FocalisDeviceTest || { adb logcat -d -b crash | tail -140 | cut -c 1-350; adb logcat -d -s FocalisTest chromium Capacitor/Console AndroidRuntime | tail -70 | cut -c 1-350; exit 1; }
       - uses: actions/upload-artifact@v4
         if: always()
         with:

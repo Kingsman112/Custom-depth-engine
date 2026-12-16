@@ -24,7 +24,9 @@ async function transaction(method, arg) {
 }
 export const projects = {
   list: () => transaction('getAllKeys'),
-  save: (name, file, estimate, state) => transaction('put', { name, file, estimate, state, version: 1 }),
+  // Keep all three together. IndexedDB's structured clone preserves shared layer buffers.
+  save: (name, file, estimate, { value, past, future }) =>
+    transaction('put', { name, file, estimate, state: value, history: { past, future }, version: 1 }),
   open: (name) => transaction('get', name),
   remove: (name) => transaction('delete', name),
 }

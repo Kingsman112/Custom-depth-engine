@@ -38,6 +38,7 @@ public class FocalisDeviceTest {
         ContentResolver resolver=context.getContentResolver();
         try(ActivityScenario<MainActivity> a=ActivityScenario.launch(MainActivity.class)){
             waitFor(a,"document.querySelector('#file')?.onchange",30);
+            android.util.Log.i("FocalisTest","Editor initialized");
             js(a,"(()=>{const c=document.createElement('canvas'); c.width=567;c.height=341;"+
                 "const g=c.getContext('2d');g.fillStyle='#20374a';g.fillRect(0,0,567,341);"+
                 "g.fillStyle='#fa957b';g.fillRect(140,60,210,210);"+
@@ -45,9 +46,11 @@ public class FocalisDeviceTest {
                 "const f=document.getElementById('file');f.files=d.files;f.dispatchEvent(new Event('change'))})})()");
             waitFor(a,"!document.querySelector('#save').disabled",150);
             String engine=js(a,"document.querySelector('#engine').textContent");
+            android.util.Log.i("FocalisTest","Inference "+engine);
             assertTrue(engine,engine.contains("Two depth models")&&!engine.contains("WASM"));
             js(a,"document.querySelector('#save').click();document.querySelector('#format').value='png';document.querySelector('#download').click()");
             waitFor(a,"document.querySelector('#export-status').textContent.includes('Saved to Pictures')",90);
+            android.util.Log.i("FocalisTest","Saved to MediaStore");
             Uri photos=MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
             try(Cursor rows=resolver.query(photos,new String[]{"_id"},"_display_name LIKE ? AND relative_path = ?",
                 new String[]{"Focalis-%.png","Pictures/Focalis/"},"_id DESC")){
