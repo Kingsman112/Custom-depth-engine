@@ -2,7 +2,9 @@ name: Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, focalis-studio]
+permissions:
+  contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -15,19 +17,27 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - run: npm install
-      - name: Bundle Forma depth model and notices
+      - run: npm ci
+      - run: npm test
+      - name: Verify 50 MP and 108 MP PNG output
         run: |
-          mkdir -p public
-          curl -fL --retry 3 https://raw.githubusercontent.com/Kingsman112/interactive-3d/main/public/depth.onnx -o public/depth.onnx
-          curl -fL --retry 3 https://raw.githubusercontent.com/Kingsman112/interactive-3d/main/public/NOTICE.txt -o public/NOTICE.txt
-          test $(wc -c < public/depth.onnx) -gt 1000000
-      - name: Bundle matching WASM runtime
-        run: cp node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.{mjs,wasm} public/
+          javac -d "$RUNNER_TEMP" native/StripPng.java tests/StripPngTest.java
+          java -Xmx80m -cp "$RUNNER_TEMP" studio.customdepth.engine.StripPngTest
+      - run: npm run assets
       - run: npm run build
-      - run: npx cap add android
-      - run: npx cap sync android
-      - run: chmod +x android/gradlew && cd android && ./gradlew assembleDebug
+      - run: npm run android
+      - run: bash gradlew assembleDebug
+        working-directory: android
+      - name: Test production editor, models and tiled optics
+        run: npm run test:visual
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: visual-regressions
+          path: test-results
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
           name: custom-depth-debug-apk

@@ -1,0 +1,9 @@
+node_modules/
+dist/
+android/
+public/*.onnx
+public/ort-wasm*
+public/*.part
+test-results/
+*.keystore
+*.jks

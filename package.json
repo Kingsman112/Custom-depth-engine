@@ -4,17 +4,23 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build"
+    "build": "vite build",
+    "assets": "node scripts/assets.mjs",
+    "test": "node --test tests/*.test.js",
+    "test:visual": "node tests/browser.mjs",
+    "android": "node scripts/android.mjs"
   },
   "dependencies": {
-    "@capacitor/core": "^7.0.0",
     "@capacitor/android": "^7.0.0",
-    "onnxruntime-web": "1.22.0",
+    "@capacitor/core": "^7.0.0",
     "@capacitor/filesystem": "^7.0.0",
-    "@capacitor/share": "^7.0.0"
+    "@capacitor/share": "^7.0.0",
+    "onnxruntime-web": "1.22.0"
   },
   "devDependencies": {
     "@capacitor/cli": "^7.0.0",
+    "playwright": "^1.56.1",
+    "prettier": "^3.10.3",
     "vite": "^6.0.0"
   }
 }
