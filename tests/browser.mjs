@@ -96,10 +96,13 @@ try{
  await $('#divider').fill('36')
  await page.screenshot({path:'test-results/compare.png'})
  await $('#compare').click()
+ assert.equal(await $('#compare').getAttribute('aria-pressed'),'false')
+ const rect=await $('#stage').boundingBox()
+ const cx=rect.x+rect.width/2,cy=rect.y+rect.height/2
  const cdp=await page.context().newCDPSession(page)
  await cdp.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5})
  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
- async function touch(type,d){await cdp.send('Input.dispatchTouchEvent',{type,touchPoints:d?[{x:x-d,y,id:0},{x:x+d,y,id:1}]:[]})}
+ async function touch(type,d){await cdp.send('Input.dispatchTouchEvent',{type,touchPoints:d?[{x:cx-d,y:cy,id:5},{x:cx+d,y:cy,id:7}]:[]})}
  await touch('touchStart',28);await touch('touchMove',77);await touch('touchEnd',0)
  await page.waitForFunction(()=>document.querySelector('#zoom').textContent!=='Fit',null,{timeout:3000})
  assert.equal(await $('#count').textContent(),'4')
