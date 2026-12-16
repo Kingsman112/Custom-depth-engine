@@ -15,7 +15,6 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - uses: android-actions/setup-android@v3
       - run: npm install
       - name: Bundle Forma depth model and notices
         run: |
@@ -23,6 +22,8 @@ jobs:
           curl -fL --retry 3 https://raw.githubusercontent.com/Kingsman112/interactive-3d/main/public/depth.onnx -o public/depth.onnx
           curl -fL --retry 3 https://raw.githubusercontent.com/Kingsman112/interactive-3d/main/public/NOTICE.txt -o public/NOTICE.txt
           test $(wc -c < public/depth.onnx) -gt 1000000
+      - name: Bundle matching WASM runtime
+        run: cp node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.{mjs,wasm} public/
       - run: npm run build
       - run: npx cap add android
       - run: npx cap sync android
