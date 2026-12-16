@@ -1,98 +1,194 @@
 <!doctype html>
 <html lang="en">
-<head>
- <meta charset="utf-8">
- <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
- <meta name="theme-color" content="#101114">
- <title>Focalis — Bokeh Studio</title>
- <link rel="icon" href="data:,">
- <link rel="stylesheet" href="/src/style.css">
-</head>
-<body>
-<header>
- <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14"/><path d="m4 9 15 0 9 14M4 23l8-14m0 14 8-14m-8 14h16M4 9l8 14"/></svg><div>Focalis<small>BOKEH STUDIO</small></div></div>
- <div class="actions"><button id="projects">Projects</button><button id="save" class="primary" disabled>Export</button></div>
-</header>
-<main>
- <div class="work">
-  <div class="row toolbar">
-   <button id="new">＋ Photo</button><input type="file" id="file" accept="image/*" hidden>
-   <div class="actions"><button id="undo" title="Undo" aria-label="Undo" disabled>↶</button><button id="redo" title="Redo" aria-label="Redo" disabled>↷</button></div>
-   <button id="compare" aria-pressed="false" disabled>Compare</button>
-  </div>
-  <section id="stage" aria-label="Photo workspace">
-   <div id="empty">
-    <svg viewBox="0 0 56 56" aria-hidden="true"><rect x="5" y="5" width="46" height="46" rx="11"/><circle cx="19" cy="20" r="5"/><path d="m6 41 13-12 8 7 10-13 14 15"/></svg>
-    <h1>Bring your photo into focus</h1><p>Depth and lens effects, processed on your device.</p>
-    <button id="choose" class="primary">Choose photo</button>
-   </div>
-   <div id="scene" hidden><canvas id="view"></canvas><canvas id="before"></canvas></div>
-   <canvas id="guide"></canvas>
-   <div id="split" hidden><span>Original</span><span>Edited</span><i></i><input id="divider" type="range" min="0" max="100" value="50" aria-label="Before and after split"></div>
-   <div id="stage-tools" hidden><button id="pan" aria-pressed="false">Pan</button><button id="minus" aria-label="Zoom out">−</button><button id="zoom">Fit</button><button id="plus" aria-label="Zoom in">＋</button></div>
-  </section>
-  <div class="row status"><output id="status" role="status">Choose a photo to begin</output><span id="dimensions"></span></div>
-  <div id="legend" hidden><span>Low agreement</span><i></i><span>High agreement</span></div>
- </div>
- <section id="controls">
-  <nav aria-label="Editing panels">
-   <button data-panel="lens-panel" aria-pressed="true">Lens</button>
-   <button data-panel="depth-panel">Depth</button>
-   <button data-panel="brush-panel">Edit</button>
-   <button data-panel="layers-panel">Layers <span id="count">0</span></button>
-  </nav>
-  <fieldset id="editor" disabled>
-   <section id="lens-panel" class="panel">
-    <div class="row"><h2>Depth of field</h2><button id="smart">Smart focus</button></div>
-    <div id="lens-main"></div>
-    <div class="grid" id="lens-choices"></div>
-    <details><summary>Optical settings</summary><div id="lens-extra"></div></details>
-    <div class="row"><button id="multi" aria-pressed="false">Add focus plane</button><button id="clear-focus">Clear extra planes</button></div>
-    <p id="planes">Tap the photo to focus.</p>
-   </section>
-   <section id="depth-panel" class="panel" hidden>
-    <h2>Depth &amp; subject</h2>
-    <div class="grid modes"><button data-mode="1">Depth map</button><button data-mode="2">Confidence</button><button data-mode="3">Protection</button><button data-mode="0">Edited photo</button></div>
-    <p id="engine"></p>
-    <div class="grid"><button id="portrait">Hair &amp; portrait</button><button id="detail" aria-pressed="false">Fine detail</button><button id="fill">Rebuild background</button><button id="plate" data-mode="4" disabled>View background</button></div>
-    <p>Hair &amp; portrait protects people. For a small subject, choose Fine detail and tap it. Protect the foreground before rebuilding the background behind it.</p>
-   </section>
-   <section class="panel" id="brush-panel" hidden>
-    <h2>Precision tools</h2>
-    <div id="tools" class="grid"></div>
-    <div id="brush-controls">
-     <label class="range" id="size-label">Brush radius <output id="size-value"></output><input type="range" min="0" max="100" id="brush" value="48"></label>
-     <label class="range" id="soft-label">Feather <output></output><input type="range" min="0" max="100" id="feather" value="40"></label>
-     <label class="range" id="depth-label">Paint depth <output></output><input type="range" min="0" max="100" id="depthValue" value="50"></label>
-     <label class="range" id="glass-label">Glass opacity <output></output><input type="range" min="0" max="100" id="glass" value="32"></label>
-     <label class="range" id="threshold-label">Selection tolerance <output></output><input type="range" min="1" max="100" id="threshold" value="42"></label>
-     <label class="check"><input type="checkbox" id="edge" checked> Follow edges</label>
-    </div>
-    <div class="row"><button id="mask" data-mode="3">Show protection</button><button id="map" data-mode="1">Depth map</button></div>
-    <p id="help"></p>
-   </section>
-   <section class="panel" id="layers-panel" hidden>
-    <div class="row"><h2>Editing layers</h2><button id="save-project">Save project</button></div>
-    <div id="layers"></div>
-    <p>Your original photo stays intact. The top layer is applied last.</p>
-   </section>
-  </fieldset>
- </section>
-</main>
-<dialog id="project-dialog">
- <div class="row"><h2>Local projects</h2><button data-close aria-label="Close projects">✕</button></div>
- <p>Stored on this device. Clearing app data or uninstalling removes saved projects.</p>
- <form id="project-form"><input id="name" maxlength="60" placeholder="Project name" aria-label="Project name" required><button class="primary">Save</button></form>
- <div id="saved"></div><output id="project-status" role="status"></output>
-</dialog>
-<dialog id="export-dialog">
- <div class="row"><h2>Export photo</h2><button id="close-export" data-close aria-label="Close export">✕</button></div>
- <p id="export-info"></p>
- <label>Format<select id="format"><option value="jpg">JPEG · 96%</option><option value="png">PNG · lossless</option><option value="webp">WebP · 96%</option></select></label>
- <progress id="progress" max="1" hidden></progress>
- <output id="export-status" role="status"></output>
- <div class="row"><button id="share">Share</button><button id="download" class="primary">Download</button><button id="cancel" hidden>Cancel export</button></div>
-</dialog>
-<script type="module" src="/src/main.js"></script>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#101114" />
+    <title>Focalis — Bokeh Studio</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <circle cx="16" cy="16" r="14" />
+          <path d="m4 9 15 0 9 14M4 23l8-14m0 14 8-14m-8 14h16M4 9l8 14" />
+        </svg>
+        <div>Focalis<small>BOKEH STUDIO</small></div>
+      </div>
+      <div class="actions">
+        <button id="projects">Projects</button><button id="save" class="primary" disabled>Export</button>
+      </div>
+    </header>
+    <main>
+      <div class="work">
+        <div class="row toolbar">
+          <button id="new">＋ Photo</button><input type="file" id="file" accept="image/*" hidden />
+          <div class="actions">
+            <button id="undo" title="Undo" aria-label="Undo" disabled>↶</button
+            ><button id="redo" title="Redo" aria-label="Redo" disabled>↷</button>
+          </div>
+          <button id="compare" aria-pressed="false" disabled>Compare</button>
+        </div>
+        <section id="stage" aria-label="Photo workspace">
+          <div id="empty">
+            <svg viewBox="0 0 56 56" aria-hidden="true">
+              <rect x="5" y="5" width="46" height="46" rx="11" />
+              <circle cx="19" cy="20" r="5" />
+              <path d="m6 41 13-12 8 7 10-13 14 15" />
+            </svg>
+            <h1>Bring your photo into focus</h1>
+            <p>Depth and lens effects, processed on your device.</p>
+            <button id="choose" class="primary">Choose photo</button>
+          </div>
+          <div id="scene" hidden><canvas id="view"></canvas><canvas id="before"></canvas></div>
+          <canvas id="guide"></canvas>
+          <div id="split" hidden>
+            <span>Original</span><span>Edited</span><i></i
+            ><input
+              id="divider"
+              type="range"
+              min="0"
+              max="100"
+              value="50"
+              aria-label="Before and after split"
+            />
+          </div>
+          <div id="stage-tools" hidden>
+            <button id="pan" aria-pressed="false">Pan</button
+            ><button id="minus" aria-label="Zoom out">−</button><button id="zoom">Fit</button
+            ><button id="plus" aria-label="Zoom in">＋</button>
+          </div>
+        </section>
+        <div class="row status">
+          <output id="status" role="status">Choose a photo to begin</output><span id="dimensions"></span>
+        </div>
+        <div id="legend" hidden><span>Low agreement</span><i></i><span>High agreement</span></div>
+      </div>
+      <section id="controls">
+        <nav aria-label="Editing panels">
+          <button data-panel="lens-panel" aria-pressed="true">Lens</button>
+          <button data-panel="depth-panel">Depth</button>
+          <button data-panel="brush-panel">Edit</button>
+          <button data-panel="layers-panel">Layers <span id="count">0</span></button>
+        </nav>
+        <fieldset id="editor" disabled>
+          <section id="lens-panel" class="panel">
+            <div class="row">
+              <h2>Depth of field</h2>
+              <button id="smart">Smart focus</button>
+            </div>
+            <div id="lens-main"></div>
+            <div class="grid" id="lens-choices"></div>
+            <details>
+              <summary>Optical settings</summary>
+              <div id="lens-extra"></div>
+            </details>
+            <div class="row">
+              <button id="multi" aria-pressed="false">Add focus plane</button
+              ><button id="clear-focus">Clear extra planes</button>
+            </div>
+            <p id="planes">Tap the photo to focus.</p>
+          </section>
+          <section id="depth-panel" class="panel" hidden>
+            <h2>Depth &amp; subject</h2>
+            <div class="grid modes">
+              <button data-mode="1">Depth map</button><button data-mode="2">Confidence</button
+              ><button data-mode="3">Protection</button><button data-mode="0">Edited photo</button>
+            </div>
+            <p id="engine"></p>
+            <div class="grid">
+              <button id="portrait">Hair &amp; portrait</button
+              ><button id="detail" aria-pressed="false">Fine detail</button
+              ><button id="fill">Rebuild background</button
+              ><button id="plate" data-mode="4" disabled>View background</button>
+            </div>
+            <p>
+              Hair &amp; portrait protects people. For a small subject, choose Fine detail and tap it.
+              Protect the foreground before rebuilding the background behind it.
+            </p>
+          </section>
+          <section class="panel" id="brush-panel" hidden>
+            <h2>Precision tools</h2>
+            <div id="tools" class="grid"></div>
+            <div id="brush-controls">
+              <label class="range" id="size-label"
+                >Brush radius <output id="size-value"></output
+                ><input type="range" min="0" max="100" id="brush" value="48"
+              /></label>
+              <label class="range" id="soft-label"
+                >Feather <output></output><input type="range" min="0" max="100" id="feather" value="40"
+              /></label>
+              <label class="range" id="depth-label"
+                >Paint depth <output></output
+                ><input type="range" min="0" max="100" id="depthValue" value="50"
+              /></label>
+              <label class="range" id="glass-label"
+                >Glass opacity <output></output
+                ><input type="range" min="0" max="100" id="glass" value="32"
+              /></label>
+              <label class="range" id="threshold-label"
+                >Selection tolerance <output></output
+                ><input type="range" min="1" max="100" id="threshold" value="42"
+              /></label>
+              <label class="check"><input type="checkbox" id="edge" checked /> Follow edges</label>
+            </div>
+            <div class="row">
+              <button id="mask" data-mode="3">Show protection</button
+              ><button id="map" data-mode="1">Depth map</button>
+            </div>
+            <p id="help"></p>
+          </section>
+          <section class="panel" id="layers-panel" hidden>
+            <div class="row">
+              <h2>Editing layers</h2>
+              <button id="save-project">Save project</button>
+            </div>
+            <div id="layers"></div>
+            <p>Your original photo stays intact. The top layer is applied last.</p>
+          </section>
+        </fieldset>
+      </section>
+    </main>
+    <dialog id="project-dialog">
+      <div class="row">
+        <h2>Local projects</h2>
+        <button data-close aria-label="Close projects">✕</button>
+      </div>
+      <p>Stored on this device. Clearing app data or uninstalling removes saved projects.</p>
+      <form id="project-form">
+        <input
+          id="name"
+          maxlength="60"
+          placeholder="Project name"
+          aria-label="Project name"
+          required
+        /><button class="primary">Save</button>
+      </form>
+      <div id="saved"></div>
+      <output id="project-status" role="status"></output>
+    </dialog>
+    <dialog id="export-dialog">
+      <div class="row">
+        <h2>Export photo</h2>
+        <button id="close-export" data-close aria-label="Close export">✕</button>
+      </div>
+      <p id="export-info"></p>
+      <label
+        >Format<select id="format">
+          <option value="jpg">JPEG · 96%</option>
+          <option value="png">PNG · lossless</option>
+          <option value="webp">WebP · 96%</option>
+        </select></label
+      >
+      <progress id="progress" max="1" hidden></progress>
+      <output id="export-status" role="status"></output>
+      <div class="row">
+        <button id="share">Share</button><button id="download" class="primary">Download</button
+        ><button id="cancel" hidden>Cancel export</button>
+      </div>
+    </dialog>
+    <script type="module" src="/src/main.js"></script>
+  </body>
 </html>
