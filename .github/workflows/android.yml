@@ -26,7 +26,8 @@ jobs:
       - run: npm run assets
       - run: npm run build
       - run: npm run android
-      - run: bash gradlew assembleDebug
+      - name: Check Cordova test dependencies and build the debug APK
+        run: bash gradlew :capacitor-cordova-android-plugins:checkDebugAndroidTestDuplicateClasses :app:assembleDebug
         working-directory: android
       - name: Test production editor, models and tiled optics
         run: npm run test:visual
@@ -38,11 +39,6 @@ jobs:
           name: visual-regressions
           path: test-results
           if-no-files-found: ignore
-      - uses: actions/upload-artifact@v4
-        with:
-          name: custom-depth-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
       - name: Enable emulator acceleration on the hosted runner
         run: |
           if [ ! -w /dev/kvm ]; then
@@ -58,10 +54,15 @@ jobs:
           target: google_apis
           disable-animations: true
           working-directory: android
-          script: bash gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=studio.customdepth.engine.FocalisDeviceTest || { adb logcat -d -b crash | tail -140 | cut -c 1-350; adb logcat -d -s FocalisTest chromium Capacitor/Console AndroidRuntime | tail -70 | cut -c 1-350; exit 1; }
+          script: bash gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=studio.customdepth.engine.FocalisDeviceTest || { adb logcat -d -b crash | tail -140 | cut -c 1-350; adb logcat -d -s FocalisTest chromium Capacitor/Console AndroidRuntime | tail -70 | cut -c 1-350; exit 1; }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: android-test-results
           path: android/app/build/reports/androidTests
-          if-no-files-found: ignore
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: custom-depth-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error

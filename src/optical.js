@@ -134,17 +134,18 @@ void main(){
   color=vec4(mix(vec3(.99,.25,.12),vec3(.1,.86,.72),c),1.);return;
  }
  float glass=here.a;
+ float coverage=smoothstep(0.,.25,glass);
  // A reconstructed clean plate provides an estimate of transmitted light.
  // Positive residuals can come from specular reflections or a tinted surface.
  if(glass>0.&&plateStrength>0.){
   vec3 residual=linearColor(base)-linearColor(texture(plate,guv).rgb);
   float reflection=smoothstep(.025,.45,max(residual.r,max(residual.g,residual.b)));
-  glass=mix(glass,1.,reflection*plateStrength);
+  glass=mix(glass,1.,reflection*plateStrength*coverage);
  }
  if(mode==3){color=vec4(mix(base,vec3(.77,.98,.23),max(here.b,glass)*.75),1.);return;}
  if(mode==4){color=vec4(texture(plate,guv).rgb,1.);return;}
  float radius=coc(z);
- if(glass>0.)radius=max(radius,coc(0.)*.65);
+ radius=mix(radius,max(radius,coc(0.)*.65),coverage);
  if(radius<.55||here.b>.999){color=vec4(base,1.);return;}
  vec3 sum=vec3(0.);float total=0.;
  float local=dot(base,vec3(.2126,.7152,.0722));
@@ -171,20 +172,20 @@ void main(){
   float weight=valid+recon;
   float peak=max(max(b.r,b.g),b.b)/max(weight,.0001);
   if(glass>0.&&other.a>0.&&plateStrength>0.){
-   b=mix(b,linearColor(texture(plate,globalUV(p)).rgb)*weight,plateStrength);
+   b=mix(b,linearColor(texture(plate,globalUV(p)).rgb)*weight,plateStrength*coverage*smoothstep(0.,.25,other.a));
   }
   sum+=b*(1.+highlight*4.*smoothstep(.68,1.,peak)*(1.-smoothstep(.55,.92,local)));
   total+=weight;
  }
  vec3 blurred=pow((sum+linearColor(base)*.3)/(total+.3),vec3(1./2.2));
  vec3 result=mix(blurred,base,max(here.b,glass));
- if(plateStrength>0. && here.b>.01 && here.b<.99 && glass==0.){
+ if(plateStrength>0. && here.b>.01 && here.b<.99 && coverage<1.){
   // A partially covered source pixel already contains background colour. Subtract
   // its estimated contribution before laying the edge over the defocused plate.
   vec3 oldBack=linearColor(texture(plate,guv).rgb);
   vec3 premul=clamp(linearColor(base)-(1.-here.b)*oldBack,vec3(0.),vec3(here.b));
   vec3 clean=pow(premul+(1.-here.b)*linearColor(blurred),vec3(1./2.2));
-  result=mix(result,clean,plateStrength*4.*here.b*(1.-here.b));
+  result=mix(result,clean,plateStrength*4.*here.b*(1.-here.b)*(1.-coverage));
  }
  color=vec4(result,1.);
 }`

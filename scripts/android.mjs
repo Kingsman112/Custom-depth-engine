@@ -35,3 +35,18 @@ android {
 `,
   )
 cap('sync', 'android')
+
+// Capacitor regenerates this module on sync. Its test classpath mixes pre-1.8
+// JDK extensions with the merged stdlib, which defines the same classes twice.
+const cordova = 'android/capacitor-cordova-android-plugins/build.gradle'
+const generated = readFileSync(cordova, 'utf8')
+if (!generated.includes('org.jetbrains.kotlin:kotlin-bom:'))
+  writeFileSync(
+    cordova,
+    generated +
+      `
+dependencies {
+    androidTestImplementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')
+}
+`,
+  )

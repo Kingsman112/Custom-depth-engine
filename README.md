@@ -32,8 +32,10 @@ For the browser preview, run `npm run dev` after installing dependencies and pre
 
 ## Verification
 
+See [feature checks and device test coverage](VERIFICATION.md) for sample edits and limits of the automated checks.
+
 - `npm test` checks fusion, optical math, packing, layer history, masks, selection and tile coverage.
-- Run `npx playwright install chromium` or set `CHROME_PATH` to a Chromium executable. After a production build, `npm run test:visual` checks real model inference, quantization error, protected pixels, lens variants, tile seams, gestures, project reopening and export. Screenshots are stored under `test-results/`.
+- Run `npx playwright install chromium` or set `CHROME_PATH` to a Chromium executable. After a production build, `npm run test:visual` checks real model inference, quantization error, protected pixels, lens variants, tile seams, gestures, project reopening and export. It compares both a full small image and a 1024 × 512 region at 108 MP coordinates with the same areas rendered as separate tiles. Screenshots are stored under `test-results/`.
 - The Android workflow validates 50 MP and 108 MP synthetic PNG streams with an 80 MB Java heap. The instrumentation test imports a small generated photo, runs inference, renders a multi-tile PNG and verifies the gallery result on an Android 15 emulator.
 
 ## Limits

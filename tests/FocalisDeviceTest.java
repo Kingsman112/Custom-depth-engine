@@ -64,6 +64,9 @@ public class FocalisDeviceTest {
                     image.recycle();
                 }
             }
+            // Confirm the renderer is still usable after the native export finishes.
+            js(a,"document.querySelector('#close-export').click();document.querySelector('#compare').click()");
+            waitFor(a,"!document.querySelector('#export-dialog').open && !document.querySelector('#split').hidden",10);
         }
     }
 }

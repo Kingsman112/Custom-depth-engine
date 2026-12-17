@@ -2,6 +2,7 @@ import { chromium } from 'playwright'
 import { createServer, preview } from 'vite'
 import { mkdirSync } from 'node:fs'
 import assert from 'node:assert/strict'
+import { glassSeam } from './tile-fixture.mjs'
 
 mkdirSync('test-results', { recursive: true })
 const browser = await chromium.launch({
@@ -123,6 +124,9 @@ try {
   assert.ok(stats.identity < 0.01 && stats.edit > 2 && stats.protectedError === 0)
   assert.ok(stats.mean < 0.15 && stats.max < 20, 'Tiled rendering diverges from whole image')
   assert.ok(stats.variants.every((x) => x > 0.05))
+  const large = await page.evaluate(glassSeam)
+  console.log('108 MP glass and portrait tile comparison', large)
+  assert.ok(large.mean < 0.05 && large.max < 16 && large.seamMax < 10, 'Glass edge or seam diverged')
   const fill = async () =>
     page.evaluate(async () => {
       const { reconstruct, canvas } = await import('/src/inference.js')
