@@ -206,10 +206,13 @@ function refresh() {
     : 'Tap to focus. Pinch to zoom or pan with two fingers.'
   $('clear-focus').disabled = !s.extra.length
   $('count').textContent = s.layers.length
+  $('retry-depth').hidden = analysis.models !== 0
   $('engine').textContent =
-    analysis.models === 2
-      ? 'Two depth models · ' + analysis.backend + '. Confidence shows agreement between predictions.'
-      : 'Single model fallback. Confidence unavailable.'
+    analysis.models === 0
+      ? 'Automatic depth stopped. Use Paint depth or retry with one local model.'
+      : analysis.models === 2
+        ? 'Two depth models · ' + analysis.backend + '. Confidence shows agreement between predictions.'
+        : 'Single model fallback. Confidence unavailable.'
   $('plate').disabled = !s.layers.some((l) => l.kind === 'fill' && !l.hidden)
   if (mode === 4 && $('plate').disabled) setMode(0)
   layerList()
@@ -431,6 +434,16 @@ $('fill').onclick = () =>
     })
   })
 
+$('retry-depth').onclick = () =>
+  task(async () => {
+    const next = await estimate(source.preview, status, true)
+    analysis = next
+    packed = packPrediction(analysis)
+    cache = null
+    history.commit({ ...state(), focus: smartFocus(analysis.depth) })
+    status('Depth ready · compatibility mode')
+  })
+
 function load(file, projectData) {
   return task(async () => {
     status('Opening image…')
@@ -448,7 +461,17 @@ function load(file, projectData) {
     refresh()
     source = await openPhoto(file)
     workspace.set(source)
-    analysis = projectData?.estimate || (await estimate(source.preview, status))
+    try {
+      analysis = projectData?.estimate || (await estimate(source.preview, status))
+    } catch (error) {
+      if (!android) throw error
+      // Avoid immediately starting another large runtime after a memory-related failure.
+      analysis = {
+        models: 0,
+        depth: new Float32Array(448 * 448).fill(0.5),
+        confidence: new Float32Array(448 * 448),
+      }
+    }
     packed = packPrediction(analysis)
     history = new History(
       projectData?.state || { ...defaults, focus: smartFocus(analysis.depth), layers: [] },
@@ -459,9 +482,11 @@ function load(file, projectData) {
     setMode(0)
     all('[data-panel]')[0].click()
     status(
-      project
-        ? 'Opened ' + project
-        : 'Tap to focus · ' + analysis.models + ' depth model' + (analysis.models === 1 ? '' : 's'),
+      analysis.models === 0
+        ? 'AI stopped · Edit manually or retry in Depth'
+        : project
+          ? 'Opened ' + project
+          : 'Tap to focus · ' + analysis.models + ' depth model' + (analysis.models === 1 ? '' : 's'),
     )
   })
 }

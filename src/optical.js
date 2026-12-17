@@ -264,7 +264,8 @@ export class Optics {
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, x, y, 0, gl.RGBA, gl.UNSIGNED_BYTE, data)
     }
     const plate = opt.layers.findLast((l) => l.kind === 'fill' && !l.hidden)
-    if (this.prediction !== prediction) {
+    const newPrediction = this.prediction !== prediction
+    if (newPrediction) {
       upload(1, 448, 448, prediction)
       this.prediction = prediction
     }
@@ -272,7 +273,7 @@ export class Optics {
       upload(4, plate?.width || 1, plate?.height || 1, plate?.pixels || new Uint8Array(4))
       this.plate = plate
     }
-    const dirty = this.source !== source || this.edit !== edits || this.region !== region || !this.ready
+    const dirty = newPrediction || this.source !== source || this.edit !== edits || this.region !== region || !this.ready
     if (dirty) {
       if (this.canvas.width !== w || this.canvas.height !== h || !this.ready) {
         this.canvas.width = w

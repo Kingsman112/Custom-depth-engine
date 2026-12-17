@@ -45,11 +45,12 @@ jobs:
             sudo chgrp "$(id -gn)" /dev/kvm
             sudo chmod g+rw /dev/kvm
           fi
-      - name: Exercise native inference, region decoding and gallery export
+      - name: Verify Android 16 photo imports, worker recovery and gallery export
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         timeout-minutes: 12
         with:
-          api-level: 35
+          api-level: 36
+          ram-size: 4096M
           arch: x86_64
           target: google_apis
           disable-animations: true

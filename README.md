@@ -28,7 +28,13 @@ bash gradlew assembleDebug
 
 The APK is in `android/app/build/outputs/apk/debug/app-debug.apk`. Android files are generated from Capacitor and the versioned sources in `native/`. Re-run the web build and Android sync after source changes. CI publishes the debug APK as `custom-depth-debug-apk`. Debug certificates may differ between builds.
 
-For the browser preview, run `npm run dev` after installing dependencies and preparing assets. No photos are sent to a remote inference service. Build time downloads are pinned by revision and SHA-256. See `scripts/assets.mjs` and `public/NOTICE.txt`. The build converts large MI-GAN convolution weights to symmetric INT8 with one scale per output channel. Operators may expand weights to float at runtime. Android requests NNAPI on physical devices running API 29+ for the depth and portrait networks. Operator coverage and actual acceleration depend on the driver. The emulator uses native CPU. The app can use native CPU and WASM fallbacks. MI-GAN runs in a WASM worker.
+For the browser preview, run `npm run dev` after installing dependencies and preparing assets. No photos are sent to a remote inference service. Build time downloads are pinned by revision and SHA-256. See `scripts/assets.mjs` and `public/NOTICE.txt`. The build converts large MI-GAN convolution weights to symmetric INT8 with one scale per output channel. Operators may expand weights to float at runtime.
+
+## Android photo import
+
+Depth and portrait inference run in a private Android service in a separate process. Android 15 and later use the native CPU backend because NNAPI was deprecated in Android 15. Physical devices on Android 10–14 can request NNAPI with a CPU fallback. Preview images and prediction results pass through private temporary files, which the app deletes after reading. The Android editing preview is limited to a 1280 px long side. Zoom and export still use the original photo.
+
+If the first model stops, the photo stays open with manual depth editing. In Depth, choose **Retry depth with compatibility mode** to run a single local WASM model. A failed second model keeps the first prediction. MI-GAN uses a WASM worker. If Android terminates the WebView renderer, Focalis reopens the editor. Saved projects remain on the device, but unsaved edits may be lost.
 
 ## Verification
 
@@ -36,7 +42,7 @@ See [feature checks and device test coverage](VERIFICATION.md) for sample edits 
 
 - `npm test` checks fusion, optical math, packing, layer history, masks, selection and tile coverage.
 - Run `npx playwright install chromium` or set `CHROME_PATH` to a Chromium executable. After a production build, `npm run test:visual` checks real model inference, quantization error, protected pixels, lens variants, tile seams, gestures, project reopening and export. It compares both a full small image and a 1024 × 512 region at 108 MP coordinates with the same areas rendered as separate tiles. Screenshots are stored under `test-results/`.
-- The Android workflow validates 50 MP and 108 MP synthetic PNG streams with an 80 MB Java heap. The instrumentation test imports a small generated photo, runs inference, renders a multi-tile PNG and verifies the gallery result on an Android 15 emulator.
+- The Android workflow validates 50 MP and 108 MP synthetic PNG streams with an 80 MB Java heap. The Android 16 emulator tests cover a 12 MP JPEG, repeated imports, a multi-tile PNG saved to the gallery, and recovery after interrupting the AI process.
 
 ## Limits
 

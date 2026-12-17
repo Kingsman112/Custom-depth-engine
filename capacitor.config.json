@@ -1,5 +1,6 @@
 {
   "appId": "studio.customdepth.engine",
   "appName": "Focalis",
+  "loggingBehavior": "none",
   "webDir": "dist"
 }

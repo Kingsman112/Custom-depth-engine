@@ -29,12 +29,12 @@ Use a recent Android System WebView with WebGL 2. The GitHub workflow uploads a 
 - Unit tests check depth fusion, precision edits, history, optical math and tile coverage.
 - Chromium checks include actual networks, MI-GAN INT8 error against the original weights, protected pixels, lens variants, tiled rendering, touch gestures, project reopening and export. The large-image visual comparison covers a 1024 × 512 swath of a synthetic 12000 × 9000 scene.
 - Java verifies a complete synthetic PNG stream at 8192 × 6144 and 12000 × 9000 with an 80 MB heap. This isolates encoder memory from the rest of the app.
-- The Android 15 emulator test imports a generated 567 × 341 image, requires both native depth models, checks a two-tile PNG through MediaStore and opens Compare after saving. It does not benchmark a physical accelerator.
-- A physical device is needed to measure NNAPI coverage, real-photo accuracy, interactive frame rate, thermals and full-resolution peak memory. The app requests NNAPI on supported Android phones and permits CPU fallback. Background generation uses WASM.
+- The Android 16 emulator imports a generated 567 × 341 image, requires both native depth models, checks a two-tile PNG through MediaStore and opens Compare after saving. A second import uses a high-detail 4000 × 3000 JPEG. A separate test interrupts the private AI process and retries with a single local model.
+- A physical device is needed to measure real-photo accuracy, interactive frame rate, thermals and full-resolution peak memory. The app requests NNAPI on Android 10–14 phones and uses native CPU on Android 15 and newer. Background generation uses WASM.
 
 ## Repeat the Android checks
 
-Run the build and sync commands in [README.md](README.md). Connect an Android 15 test device or start an API 35 emulator. The test writes a small image to Pictures/Focalis.
+Run the build and sync commands in [README.md](README.md). Start an Android 16 (API 36) emulator. The tests write a small image to Pictures/Focalis and interrupt only the test app's inference process.
 
 ```sh
 cd android

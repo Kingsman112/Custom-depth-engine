@@ -1,4 +1,5 @@
 import { Capacitor, registerPlugin } from '@capacitor/core'
+import { Directory, Filesystem } from '@capacitor/filesystem'
 import { sample, clamp } from './math.js'
 export const platform = registerPlugin('Focalis')
 export const android = Capacitor.getPlatform() === 'android'
@@ -20,11 +21,16 @@ export function base64(bytes) {
     value += String.fromCharCode(...bytes.subarray(i, i + 32768))
   return btoa(value)
 }
-export function decode64(s) {
-  const b = atob(s),
-    out = new Uint8Array(b.length)
-  for (let i = 0; i < b.length; i++) out[i] = b.charCodeAt(i)
-  return out
+export async function readTransfer({ uri, cacheName }, asBlob = false) {
+  if (!/^focalis-(ai|tile)-[a-zA-Z0-9_-]+\.(bin|png)$/.test(cacheName))
+    throw Error('Invalid image transfer')
+  try {
+    const response = await fetch(Capacitor.convertFileSrc(uri), { cache: 'no-store' })
+    if (!response.ok) throw Error('Could not read the local photo data')
+    return await (asBlob ? response.blob() : response.arrayBuffer())
+  } finally {
+    await Filesystem.deleteFile({ path: cacheName, directory: Directory.Cache }).catch(() => {})
+  }
 }
 export function canvas(w, h) {
   const c = document.createElement('canvas')
@@ -39,45 +45,45 @@ function resize(source, w, h) {
   g.drawImage(source, 0, 0, w, h)
   return g.getImageData(0, 0, w, h).data
 }
-export async function prediction(source, model) {
+export async function prediction(source, model, useWasm = !android) {
   const portrait = model === 'portrait',
     n = portrait ? 512 : 448,
     size = n * n
-  const rgba = resize(source, n, n),
-    data = new Float32Array(3 * size)
-  const mean = portrait ? [0.5, 0.5, 0.5] : [0.485, 0.456, 0.406],
-    sd = portrait ? [0.5, 0.5, 0.5] : [0.229, 0.224, 0.225]
-  for (let i = 0; i < size; i++)
-    for (let c = 0; c < 3; c++) data[i + size * c] = (rgba[i * 4 + c] / 255 - mean[c]) / sd[c]
+  const rgba = resize(source, n, n)
   let values,
     backend = 'WASM'
-  if (android) {
-    try {
-      const result = await platform.infer({ model, data: base64(new Uint8Array(data.buffer)) })
-      values = new Float32Array(decode64(result.data).buffer)
-      backend = result.backend
-    } catch (e) {
-      console.warn('Using local WASM fallback', String(e))
-    }
+  if (!useWasm) {
+    const rgb = new Uint8Array(size * 3)
+    for (let i = 0; i < size; i++) for (let c = 0; c < 3; c++) rgb[i * 3 + c] = rgba[i * 4 + c]
+    const result = await platform.infer({ model, data: base64(rgb) })
+    values = new Float32Array(await readTransfer(result))
+    backend = result.backend
+  } else {
+    const data = new Float32Array(3 * size)
+    const mean = portrait ? [0.5, 0.5, 0.5] : [0.485, 0.456, 0.406],
+      sd = portrait ? [0.5, 0.5, 0.5] : [0.229, 0.224, 0.225]
+    for (let i = 0; i < size; i++)
+      for (let c = 0; c < 3; c++) data[i + size * c] = (rgba[i * 4 + c] / 255 - mean[c]) / sd[c]
+    values = (await wasm(model, [{ data, dims: [1, 3, n, n] }])).data
   }
-  if (!values) values = (await wasm(model, [{ data, dims: [1, 3, n, n] }])).data
   if (values.length !== size || !values.every(Number.isFinite))
     throw Error('Invalid prediction from ' + model)
   return { values, backend }
 }
-export async function estimate(photo, notify) {
-  notify('Estimating depth · 1 of 2')
-  const primary = await prediction(photo, 'depth')
+export async function estimate(photo, notify, retry = false) {
+  notify(retry ? 'Retrying depth…' : 'Estimating depth · 1 of 2')
+  const primary = await prediction(photo, 'depth', retry || !android)
   let maps = [primary.values],
     backend = primary.backend
-  try {
-    notify('Checking depth · 2 of 2')
-    const second = await prediction(photo, 'second')
-    maps.push(second.values)
-    if (second.backend !== backend) backend += ' + ' + second.backend
-  } catch (e) {
-    console.warn('Second depth network unavailable', String(e))
-  }
+  if (!retry)
+    try {
+      notify('Checking depth · 2 of 2')
+      const second = await prediction(photo, 'second')
+      maps.push(second.values)
+      if (second.backend !== backend) backend += ' + ' + second.backend
+    } catch (e) {
+      console.warn('Second depth network unavailable', String(e))
+    }
   notify('Aligning depth and confidence')
   const result = await wasm('fusion', maps)
   return { ...result, backend, models: maps.length }

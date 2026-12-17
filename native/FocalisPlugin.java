@@ -1,7 +1,6 @@
 package studio.customdepth.engine;
 
 import android.content.ContentValues;
-import android.content.res.AssetFileDescriptor;
 import android.graphics.*;
 import android.net.Uri;
 import android.os.Build;
@@ -10,10 +9,7 @@ import android.util.Base64;
 import androidx.exifinterface.media.ExifInterface;
 import com.getcapacitor.*;
 import com.getcapacitor.annotation.CapacitorPlugin;
-import ai.onnxruntime.*;
 import java.io.*;
-import java.nio.*;
-import java.nio.channels.FileChannel;
 import java.util.concurrent.*;
 
 @CapacitorPlugin(name="Focalis")
@@ -31,44 +27,32 @@ public class FocalisPlugin extends Plugin {
             catch(Exception|LinkageError|OutOfMemoryError e){ call.reject(e.getMessage()==null?"Device resource unavailable":e.getMessage()); }
         });
     }
+    private InferenceClient inference;
+    private JSObject transfer(File file) {
+        JSObject result = new JSObject();
+        result.put("uri", Uri.fromFile(file).toString());
+        result.put("cacheName", file.getName());
+        return result;
+    }
     @PluginMethod public void infer(PluginCall call){
         submit(call,()->{
             String name=call.getString("model","");
             if(!name.equals("depth")&&!name.equals("second")&&!name.equals("portrait"))throw new IOException("Unknown model");
             int n=name.equals("portrait")?512:448;
-            byte[] bytes=Base64.decode(call.getString("data",""),Base64.DEFAULT);
-            if(bytes.length!=n*n*12)throw new IOException("Incorrect tensor size");
-            // Map from the APK file descriptor itself. A stream from the asset can
-            // already apply its own start offset on recent Android releases.
-            try(AssetFileDescriptor file=getContext().getAssets().openFd("public/"+name+".onnx");
-                FileInputStream input=new FileInputStream(file.getFileDescriptor())){
-                ByteBuffer model=input.getChannel().map(FileChannel.MapMode.READ_ONLY,file.getStartOffset(),file.getLength());
-                if(Build.VERSION.SDK_INT>=29 && !Build.HARDWARE.startsWith("ranchu") && !Build.HARDWARE.startsWith("goldfish")){
-                    try{return predict(model,n,bytes,true);}
-                    catch(OrtException|UnsupportedOperationException ex){model.rewind();}
-                }
-                return predict(model,n,bytes,false);
+            byte[] rgb=Base64.decode(call.getString("data",""),Base64.DEFAULT);
+            if(rgb.length!=n*n*3)throw new IOException("Incorrect RGB dimensions");
+            if(inference==null)inference=new InferenceClient(getContext());
+            File file=File.createTempFile("focalis-ai-",".bin",getContext().getCacheDir());
+            try {
+                String backend=inference.run(file,name,rgb);
+                JSObject result=transfer(file);
+                result.put("backend",backend);
+                return result;
+            } catch(Exception | LinkageError | OutOfMemoryError failure) {
+                file.delete();
+                throw failure;
             }
         });
-    }
-    private JSObject predict(ByteBuffer model,int n,byte[] bytes,boolean accelerate)throws OrtException {
-        OrtEnvironment env=OrtEnvironment.getEnvironment();
-        FloatBuffer floats=ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer();
-        try(OrtSession.SessionOptions options=new OrtSession.SessionOptions()){
-            options.setIntraOpNumThreads(2);
-            if(accelerate)options.addNnapi();
-            try(OrtSession session=env.createSession(model,options);
-                OnnxTensor tensor=OnnxTensor.createTensor(env,floats,new long[]{1,3,n,n});
-                OrtSession.Result output=session.run(java.util.Collections.singletonMap(session.getInputNames().iterator().next(),tensor))){
-                FloatBuffer values=((OnnxTensor)output.get(0)).getFloatBuffer();
-                ByteBuffer result=ByteBuffer.allocate(4*values.remaining()).order(ByteOrder.LITTLE_ENDIAN);
-                result.asFloatBuffer().put(values);
-                JSObject response=new JSObject();
-                response.put("data",Base64.encodeToString(result.array(),Base64.NO_WRAP));
-                response.put("backend",accelerate?"NNAPI + CPU":"Native CPU");
-                return response;
-            }
-        }
     }
     @PluginMethod public void openSource(PluginCall call){
         submit(call,()->{
@@ -86,7 +70,7 @@ public class FocalisPlugin extends Plugin {
             width=Math.round(rect.width());height=Math.round(rect.height());
             if(width>24000||height>24000||(long)width*height>120000000L)throw new IOException("Image exceeds 120 MP or 24,000 pixels per side");
             int sample=1;
-            while(Math.max(width,height)/sample>1800)sample*=2;
+            while(Math.max(width,height)/sample>1536)sample*=2;
             JSObject result=read(new Rect(0,0,width,height),sample);
             result.put("width",width);result.put("height",height);
             return result;
@@ -101,9 +85,18 @@ public class FocalisPlugin extends Plugin {
         if(raw==null)throw new IOException("Could not read image region");
         Bitmap upright=Bitmap.createBitmap(raw,0,0,raw.getWidth(),raw.getHeight(),transform,false);
         if(raw!=upright)raw.recycle();
-        try(ByteArrayOutputStream buffer=new ByteArrayOutputStream()){
-            if(!upright.compress(Bitmap.CompressFormat.PNG,100,buffer))throw new IOException("Tile encoding failed");
-            JSObject response=new JSObject();response.put("data",Base64.encodeToString(buffer.toByteArray(),Base64.NO_WRAP));return response;
+        // Stream the lossless preview into app-private storage. A multi-megabyte
+        // Base64 reply would otherwise be copied through Java, JSON and WebView.
+        File tile=null;
+        try {
+            tile=File.createTempFile("focalis-tile-",".png",getContext().getCacheDir());
+            try(OutputStream buffer=new BufferedOutputStream(new FileOutputStream(tile))){
+                if(!upright.compress(Bitmap.CompressFormat.PNG,100,buffer))throw new IOException("Tile encoding failed");
+            }
+            return transfer(tile);
+        }catch(IOException | RuntimeException | OutOfMemoryError failure){
+            if(tile!=null)tile.delete();
+            throw failure;
         }finally{upright.recycle();}
     }
     @PluginMethod public void region(PluginCall call){

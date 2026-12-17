@@ -10,8 +10,28 @@ const app = 'android/app/',
 const tests = dir.replace('/main/', '/androidTest/')
 mkdirSync(tests, { recursive: true })
 copyFileSync('tests/FocalisDeviceTest.java', tests + 'FocalisDeviceTest.java')
-for (const name of ['FocalisPlugin.java', 'StripPng.java', 'MainActivity.java'])
+for (const name of [
+  'FocalisPlugin.java',
+  'InferenceClient.java',
+  'InferenceService.java',
+  'StripPng.java',
+  'MainActivity.java',
+])
   copyFileSync('native/' + name, dir + name)
+const manifest = app + 'src/main/AndroidManifest.xml'
+const xml = readFileSync(manifest, 'utf8')
+if (!xml.includes('android:name=".InferenceService"')) {
+  if (!xml.includes('</application>')) throw Error('Android application element missing')
+  writeFileSync(
+    manifest,
+    xml.replace(
+      '</application>',
+      `    <service android:name=".InferenceService"
+            android:process=":inference" android:exported="false" />
+    </application>`,
+    ),
+  )
+}
 const gradle = app + 'build.gradle'
 const old = readFileSync(gradle, 'utf8').split('\n// Focalis native libraries')[0]
 if (!old.includes('onnxruntime-android'))

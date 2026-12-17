@@ -1,4 +1,4 @@
-import { android, platform, base64, decode64, canvas } from './inference.js'
+import { android, platform, base64, readTransfer, canvas } from './inference.js'
 import { Directory, Filesystem } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
 import { edits, frame } from './edits.js'
@@ -14,7 +14,7 @@ async function cacheFile(blob, path) {
     else await Filesystem.appendFile(options)
   }
 }
-const decode = ({ data }) => createImageBitmap(new Blob([decode64(data)], { type: 'image/png' }))
+const decode = async (transfer) => createImageBitmap(await readTransfer(transfer, true))
 export async function openPhoto(file) {
   let bitmap,
     width,
@@ -37,7 +37,7 @@ export async function openPhoto(file) {
     width = bitmap.width
     height = bitmap.height
   }
-  const ratio = Math.min(1, 1440 / Math.max(width, height))
+  const ratio = Math.min(1, (android ? 1280 : 1440) / Math.max(width, height))
   const preview = canvas(Math.max(1, Math.round(width * ratio)), Math.max(1, Math.round(height * ratio)))
   preview.getContext('2d').drawImage(bitmap, 0, 0, preview.width, preview.height)
   if (native) bitmap.close()
